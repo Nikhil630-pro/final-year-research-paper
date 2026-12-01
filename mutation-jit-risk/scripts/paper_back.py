@@ -111,7 +111,7 @@ def write_appendices(doc, h, n, t):
             "With/without comparison needs more bug-inducing runs (open).")),
         ("9-10", "Calibration and cost analysis",
          "Done on full data (Table 4, Figure 1); cost and selection bias "
-         + ("(Tables 9-10, Figure 3)" if cv_done else "(Tables 7-8, Figure 2)")),
+         + ("(Tables 9-11, Figure 3)" if cv_done else "(Tables 7-9, Figure 2)")),
         ("11-12", "Report writing and presentation", "Draft paper and slide deck generated from results"),
         ("Stretch", "Java-to-Python transfer", "Not attempted (Section 7)"),
     ], columns=["Weeks", "Activity", "Status / artefact"])
