@@ -43,11 +43,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "8"
-          cache: maven
+      # (setup-java's built-in maven cache needs a pom.xml in this repo; ZooKeeper's pom only
+      #  exists after cloning, so ~/.m2 is cached explicitly instead.)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-zookeeper-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            m2-zookeeper-${{ matrix.shard }}-
+            m2-zookeeper-
       - name: Install Python deps
         run: pip install -r requirements.txt
       - name: Unit tests
