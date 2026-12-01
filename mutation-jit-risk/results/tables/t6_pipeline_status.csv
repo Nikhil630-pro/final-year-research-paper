@@ -1,7 +1,7 @@
 status,commits,share
-ok,29,0.367
-timeout,24,0.304
-no_tests,11,0.139
-no_prod_java,8,0.101
-build_failed,5,0.063
-pit_failed,2,0.025
+ok,41,0.363
+timeout,34,0.301
+no_tests,16,0.142
+no_prod_java,13,0.115
+build_failed,7,0.062
+pit_failed,2,0.018
