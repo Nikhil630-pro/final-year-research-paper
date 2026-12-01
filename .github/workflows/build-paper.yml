@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: build-paper
@@ -42,8 +43,10 @@ jobs:
         run: |
           python scripts/s06_build_paper.py
           python scripts/s07_build_slides.py
+          python scripts/s08_build_guide.py
           cp paper/Mutation_Evidence_JIT_Risk_Paper.docx ../Research_Paper_Mutation_Evidence_JIT_Risk.docx
           cp paper/Mutation_Evidence_JIT_Risk_Slides.pptx ../Presentation_Mutation_Evidence_JIT_Risk.pptx
+          cp paper/How_To_Run_Guide.docx ../How_To_Run_Guide.docx
       - name: Commit and push
         working-directory: .
         run: |
@@ -53,3 +56,38 @@ jobs:
           git diff --cached --quiet && { echo "nothing changed"; exit 0; }
           git commit -m "Rebuild results, paper and slides (run ${{ github.run_number }})"
           git pull --rebase && git push
+      # When mining is finished: publish a Release with the final files and notify the owner.
+      # The issue @-mentions the repo owner, so GitHub emails nikhilrajkumary@gmail.com.
+      - name: Publish final release and notify
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS=$(cd mutation-jit-risk && python scripts/mining_status.py)
+          echo "$STATUS"; eval "$STATUS"
+          if [ "$remaining" -ne 0 ] || [ "$timeouts_unretried" -ne 0 ]; then
+            echo "Mining not finished yet - no release."; exit 0; fi
+          if gh release view final >/dev/null 2>&1; then
+            echo "Final release already published."; exit 0; fi
+          gh release create final \
+            Research_Paper_Mutation_Evidence_JIT_Risk.docx \
+            Presentation_Mutation_Evidence_JIT_Risk.pptx \
+            How_To_Run_Guide.docx \
+            --title "Final project - paper, slides and How-to-Run guide" \
+            --notes "Mining complete ($STATUS). Download the three files below."
+          URL="https://github.com/${{ github.repository }}/releases/tag/final"
+          gh issue create --title "Project completed - final paper, slides and guide are ready" \
+            --body "@${{ github.repository_owner }} **Completed the project.**
+
+          All mutation mining has finished and the results, paper and slides were rebuilt.
+
+          Download (one click each): $URL
+          - Research_Paper_Mutation_Evidence_JIT_Risk.docx - final research paper
+          - Presentation_Mutation_Evidence_JIT_Risk.pptx - presentation
+          - How_To_Run_Guide.docx - step-by-step guide to run the code
+
+          Final mining status: \`$STATUS\`
+
+          Remaining manual steps (P3): fill roll number / guide / department / university in
+          \`mutation-jit-risk/scripts/paper_meta.py\` (then re-run this workflow), get the literature
+          review checked by your supervisor, and in Word right-click the Table of Contents -> Update Field."
