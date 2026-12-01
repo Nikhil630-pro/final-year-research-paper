@@ -1,0 +1,125 @@
+"""Unit tests for the pure-logic parts of mjit (no Maven/PIT needed)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from mjit import calibration as cal  # noqa: E402
+from mjit.dependency import class_name, is_test, package_of  # noqa: E402
+from mjit.evaluation import all_metrics, cliffs_delta, delta_magnitude  # noqa: E402
+from mjit.gitutil import parse_changed_lines  # noqa: E402
+from mjit.mutation import Mutant, fqcn, mutation_features, parse_pit_xml  # noqa: E402
+
+DIFF = """diff --git a/m/src/main/java/a/B.java b/m/src/main/java/a/B.java
+--- a/m/src/main/java/a/B.java
++++ b/m/src/main/java/a/B.java
+@@ -10,0 +11,2 @@ class B {
++    int x;
++    int y;
+@@ -20 +22 @@ class B {
+-    return 1;
++    return 2;
+@@ -30,2 +31,0 @@ class B {
+-    a();
+-    b();
+diff --git a/old.txt b/old.txt
+--- a/old.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-x
+"""
+
+
+def test_parse_changed_lines():
+    res = parse_changed_lines(DIFF)
+    assert set(res) == {"m/src/main/java/a/B.java"}
+    assert res["m/src/main/java/a/B.java"] == {11, 12, 22, 31, 32}
+
+
+def test_paths():
+    p = "zookeeper-server/src/main/java/org/apache/zookeeper/server/Leader.java"
+    assert fqcn("/" + p, "/src/main/java/") == "org.apache.zookeeper.server.Leader"
+    assert class_name(p) == "Leader"
+    assert package_of(p) == "org.apache.zookeeper.server"
+    assert is_test("m/src/test/java/a/BTest.java")
+    assert not is_test(p)
+
+
+def test_mutation_features():
+    lines = {"B.java": {10, 11}}
+    muts = [Mutant("B.java", 10, "KILLED"), Mutant("B.java", 11, "SURVIVED"),
+            Mutant("B.java", 11, "NO_COVERAGE"), Mutant("B.java", 14, "KILLED"),
+            Mutant("B.java", 100, "SURVIVED")]
+    f = mutation_features(muts, lines, window=5)
+    assert f["mut_on_change"] == 3
+    assert f["mut_on_change_killed"] == 1
+    assert f["mut_on_change_survived"] == 1
+    assert f["mut_on_change_nocov"] == 1
+    assert f["mut_score_change"] == pytest.approx(1 / 3)
+    assert f["mut_cov_change"] == pytest.approx(2 / 3)
+    assert f["mut_near_change"] == 4
+    assert f["mut_score_near"] == pytest.approx(0.5)
+    assert f["mut_score_class"] == pytest.approx(0.4)
+    assert f["mut_has_evidence"] == 1
+    assert mutation_features([], lines)["mut_has_evidence"] == 0
+
+
+def test_parse_pit_xml(tmp_path):
+    xml = tmp_path / "mutations.xml"
+    xml.write_text(
+        "<?xml version='1.0'?><mutations>"
+        "<mutation detected='true' status='KILLED'><sourceFile>B.java</sourceFile>"
+        "<mutatedClass>a.B$Inner</mutatedClass><lineNumber>7</lineNumber></mutation>"
+        "<mutation detected='false' status='SURVIVED'><sourceFile>C.java</sourceFile>"
+        "<mutatedClass>a.C</mutatedClass><lineNumber>3</lineNumber></mutation>"
+        "</mutations>")
+    muts = parse_pit_xml(xml, {"a.B": "m/src/main/java/a/B.java"})
+    assert muts == [Mutant("m/src/main/java/a/B.java", 7, "KILLED")]
+
+
+def test_failing_test_classes():
+    from mjit.mutation import failing_test_classes
+    log = ("9:10:36 AM PIT >> SEVERE : Description [testClass=org.apache.zookeeper.test.FourLetterWordsTest, "
+           "name=testFourLetterWords(org.apache.zookeeper.test.FourLetterWordsTest)] did not\n"
+           "pass without mutation.\nother line\n"
+           "SEVERE : Description [testClass=a.B$Inner, name=x(a.B)] did not pass without mutation.")
+    assert failing_test_classes(log) == {"org.apache.zookeeper.test.FourLetterWordsTest", "a.B"}
+
+
+def test_ece_perfect_and_bad():
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0, 1, 200_000)
+    y = (rng.uniform(0, 1, p.size) < p).astype(int)
+    assert cal.ece(y, p) < 0.01
+    assert cal.ece(np.zeros(100, int), np.full(100, 0.9)) == pytest.approx(0.9)
+    assert cal.mce(np.zeros(100, int), np.full(100, 0.9)) == pytest.approx(0.9)
+    assert cal.brier(np.array([1, 0]), np.array([1.0, 0.0])) == 0.0
+
+
+@pytest.mark.parametrize("method", cal.CALIBRATION_METHODS)
+def test_calibrators_reduce_ece(method):
+    rng = np.random.default_rng(1)
+    true_p = rng.uniform(0.05, 0.6, 20_000)
+    y = (rng.uniform(size=true_p.size) < true_p).astype(int)
+    over = np.clip(true_p * 1.5, 0, 0.99)             # overconfident scores
+    c = cal.Calibrator(method).fit(over[:10_000], y[:10_000])
+    out = c.transform(over[10_000:])
+    assert ((out >= 0) & (out <= 1)).all()
+    if method in ("platt", "isotonic"):
+        assert cal.ece(y[10_000:], out) < cal.ece(y[10_000:], over[10_000:])
+    elif method == "temperature":
+        # one-parameter scaling minimises log-loss; it is not guaranteed to reduce ECE
+        from sklearn.metrics import log_loss
+        assert log_loss(y[10_000:], out) <= log_loss(y[10_000:], over[10_000:]) + 1e-9
+
+
+def test_effect_sizes_and_metrics():
+    assert cliffs_delta(np.array([3, 4]), np.array([1, 2])) == 1.0
+    assert delta_magnitude(0.1) == "negligible" and delta_magnitude(-0.5) == "large"
+    m = all_metrics(np.array([0, 0, 1, 1]), np.array([0.1, 0.2, 0.8, 0.9]))
+    assert m["auc"] == 1.0 and m["f1"] == 1.0

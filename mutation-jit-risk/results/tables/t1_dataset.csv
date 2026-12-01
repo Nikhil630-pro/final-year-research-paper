@@ -1,0 +1,16 @@
+project,commits,buggy,bug_rate,first_year,last_year,excluded
+apache/activemq,6126,1404,0.229,2005,2019,False
+apache/camel,22700,3078,0.136,2007,2019,False
+apache/cassandra,8159,3117,0.382,2009,2019,False
+apache/flink,11691,2811,0.24,2010,2019,False
+apache/groovy,8059,1614,0.2,2003,2019,False
+apache/hadoop,11964,0,0.0,2009,2019,True
+apache/hadoop-hdfs,2907,2222,0.764,2009,2019,False
+apache/hadoop-mapreduce,1321,838,0.634,2009,2019,False
+apache/hbase,8730,3782,0.433,2007,2019,False
+apache/hive,6842,4223,0.617,2008,2019,False
+apache/ignite,12036,2439,0.203,2014,2019,False
+apache/kafka,2384,1115,0.468,2011,2019,False
+apache/spark,1465,632,0.431,2010,2019,False
+apache/zeppelin,1451,622,0.429,2013,2019,False
+apache/zookeeper,839,342,0.408,2007,2019,False

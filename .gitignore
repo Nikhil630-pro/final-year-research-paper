@@ -1,0 +1,17 @@
+# Large / regenerable working data (re-created by the pipeline)
+mutation-jit-risk/work/repos/
+mutation-jit-risk/work/m2_b/
+mutation-jit-risk/work/claims/
+mutation-jit-risk/work/*.log
+mutation-jit-risk/work/*.err
+# raw PIT run logs are noisy; keep only the parsed mutations.xml reports
+mutation-jit-risk/work/pit_runs/**/run.log
+
+# Python / tooling
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Office lock files
+~$*

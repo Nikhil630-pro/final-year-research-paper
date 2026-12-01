@@ -1,0 +1,96 @@
+# P1: mutation mining on GitHub Actions (replaces the local background workers).
+# Each run mines up to ~5 h in 2 parallel shards, then commits the new rows back to the repo.
+# It is resumable: re-run it (Actions tab -> "Mine mutation evidence" -> Run workflow) until
+# the log says nothing is left to mine.
+name: Mine mutation evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      pit_timeout:
+        description: "PIT wall-clock budget per commit (seconds)"
+        default: "300"
+      max_minutes:
+        description: "Stop starting new commits after N minutes (per shard)"
+        default: "300"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mining
+  cancel-in-progress: false
+
+jobs:
+  mine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["0/2", "1/2"]
+    defaults:
+      run:
+        working-directory: mutation-jit-risk
+    env:
+      MJIT_MAVEN: mvn
+      MJIT_MVN_OFFLINE: "0"
+      MJIT_PIT_THREADS: "4"
+      MJIT_PIT_TIMEOUT: ${{ inputs.pit_timeout }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m pytest -q tests
+      - name: Mine (shard ${{ matrix.shard }})
+        run: |
+          export MJIT_JAVA_HOME="$JAVA_HOME"
+          SHARD="${{ matrix.shard }}"
+          python scripts/s03_mine_mutation.py --worker "ci${SHARD%/*}" --shard "$SHARD" \
+                 --max-minutes "${{ inputs.max_minutes }}"
+      - name: Pack shard results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(data/processed/mutation_runs_ci*.csv work/pit_runs/*/mutations.xml)
+          tar czf "$GITHUB_WORKSPACE/shard.tgz" "${files[@]}" 2>/dev/null || tar czf "$GITHUB_WORKSPACE/shard.tgz" --files-from /dev/null
+          tar tzf "$GITHUB_WORKSPACE/shard.tgz" | head -20
+      - name: Upload shard results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ strategy.job-index }}
+          path: shard.tgz
+
+  commit:
+    needs: mine
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: shards
+      - name: Merge shard output into the repo
+        run: |
+          shopt -s nullglob
+          for f in shards/*/shard.tgz; do tar xzf "$f" -C mutation-jit-risk; done
+          git status --short | head -50
+      - name: Commit and push
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git add mutation-jit-risk/data/processed mutation-jit-risk/work/pit_runs
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -m "Mining: add mutation results from Actions run ${{ github.run_number }}"
+          git pull --rebase && git push
