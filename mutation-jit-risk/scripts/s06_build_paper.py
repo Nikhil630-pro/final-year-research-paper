@@ -342,6 +342,14 @@ def build() -> Path:
              f"timed-out runs. Only {int(n['with_evidence'])} of {n['n_prod']} production changes received "
              "at least one mutant on or near the changed lines, so for many changes the expensive step "
              "yields no change-local evidence at all.")
+    if "t8b_cost_by_host" in t and len(t["t8b_cost_by_host"]) > 1:
+        bh = t["t8b_cost_by_host"]
+        table(doc, bh, "Table 9. Median per-commit cost by machine (successful runs, seconds).", 1)
+        para(doc, "Commits were mined on two machines: a local Windows 11 workstation (16 logical CPUs) "
+             "and GitHub Actions Linux runners (4 vCPUs). Absolute times differ between them, so the "
+             "per-machine medians are reported separately; both lead to the same conclusion that a "
+             "mutation run costs tens of seconds to minutes per commit, against effectively zero for "
+             "change metrics.")
     figure(doc, C.FIGURES / "f3_cost.png", "Figure 3. Per-commit cost breakdown of successful runs.")
     if "t9_selection_bias" in t:
         sb = t["t9_selection_bias"]

@@ -1,0 +1,55 @@
+# P2: rebuild results, paper (.docx) and slides (.pptx) from the data in the repo.
+# Runs automatically after every successful mining run, or manually from the Actions tab.
+name: Build results and paper
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Mine mutation evidence"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-paper
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mutation-jit-risk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m pytest -q tests
+      - name: Results (RQ0-RQ3)
+        run: |
+          python scripts/s01_dataset_overview.py
+          python scripts/s02_baseline_full.py
+          python scripts/s04_mutation_experiment.py
+          python scripts/s05_cost_analysis.py
+      - name: Paper and slides
+        run: |
+          python scripts/s06_build_paper.py
+          python scripts/s07_build_slides.py
+          cp paper/Mutation_Evidence_JIT_Risk_Paper.docx ../Research_Paper_Mutation_Evidence_JIT_Risk.docx
+          cp paper/Mutation_Evidence_JIT_Risk_Slides.pptx ../Presentation_Mutation_Evidence_JIT_Risk.pptx
+      - name: Commit and push
+        working-directory: .
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git add -A mutation-jit-risk/results mutation-jit-risk/paper *.docx *.pptx
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git commit -m "Rebuild results, paper and slides (run ${{ github.run_number }})"
+          git pull --rebase && git push

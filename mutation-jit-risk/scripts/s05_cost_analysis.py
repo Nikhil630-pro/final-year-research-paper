@@ -66,6 +66,15 @@ def main() -> None:
     }]).round(3)
     summary.to_csv(C.TABLES / "t8_cost_summary.csv", index=False)
 
+    # Timings come from two machines (local Windows PC, GitHub Actions Linux runner); report each.
+    if "host" in ok:
+        by_host = (ok.groupby("host")
+                     .agg(commits=("commit_id", "size"), median_build_s=("build_s", "median"),
+                          median_pit_s=("pit_s", "median"), median_total_s=("total_s", "median"))
+                     .round(1).reset_index())
+        by_host.to_csv(C.TABLES / "t8b_cost_by_host.csv", index=False)
+        print("\ncost by machine:\n", by_host.to_string(index=False))
+
     fig, ax = plt.subplots(figsize=(5.5, 3.2))
     order = ok.sort_values("total_s")
     x = np.arange(len(order))

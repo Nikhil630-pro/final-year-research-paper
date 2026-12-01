@@ -1,2 +1,2 @@
 commits_attempted,with_prod_java,pit_ok,with_evidence,median_total_s,mean_total_s,median_build_s,median_pit_s,median_dep_s,total_hours
-68,60,24,20,51.298,98.452,23.433,18.999,0.283,2.681
+79,71,29,25,46.073,88.947,23.164,17.625,0.258,3.011
