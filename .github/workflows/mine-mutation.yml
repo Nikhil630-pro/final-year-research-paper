@@ -7,6 +7,11 @@ name: Mine mutation evidence
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "remaining = mine unmined commits; retry-timeouts = re-mine timed-out commits"
+        type: choice
+        options: [remaining, retry-timeouts]
+        default: remaining
       pit_timeout:
         description: "PIT wall-clock budget per commit (seconds)"
         default: "300"
@@ -28,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["0/2", "1/2"]
+        shard: ["0/4", "1/4", "2/4", "3/4"]
     defaults:
       run:
         working-directory: mutation-jit-risk
@@ -64,7 +69,9 @@ jobs:
         run: |
           export MJIT_JAVA_HOME="$JAVA_HOME"
           SHARD="${{ matrix.shard }}"
-          python scripts/s03_mine_mutation.py --worker "ci${SHARD%/*}" --shard "$SHARD" \
+          if [ "${{ inputs.mode }}" = "retry-timeouts" ]; then W="cir${SHARD%/*}"; X="--retry-timeouts";
+          else W="ci${SHARD%/*}"; X=""; fi
+          python scripts/s03_mine_mutation.py --worker "$W" --shard "$SHARD" $X \
                  --max-minutes "${{ inputs.max_minutes }}"
       - name: Pack shard results
         if: always()

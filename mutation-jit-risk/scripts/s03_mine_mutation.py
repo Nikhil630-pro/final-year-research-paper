@@ -27,7 +27,8 @@ from mjit.mutation import run_commit  # noqa: E402
 
 OUT = C.DATA_PROCESSED / "mutation_runs.csv"   # overridden by --worker
 FIELDS = (["commit_id", "project", "buggy", "author_date", "status", "module", "n_target_classes",
-           "n_target_tests", "build_s", "pit_s", "dep_s", "n_mutants", "message", "host"]
+           "n_target_tests", "build_s", "pit_s", "dep_s", "n_mutants", "message", "host",
+           "pit_budget_s"]
           + C.DEPENDENCY_FEATURES + C.MUTATION_FEATURES)
 
 
@@ -95,6 +96,9 @@ def main() -> None:
     ap.add_argument("--max-minutes", type=float, default=0,
                     help="stop cleanly before starting a new commit after N minutes (CI job limit)")
     ap.add_argument("--shard", default="", help="i/n: only process commits whose index %% n == i")
+    ap.add_argument("--retry-timeouts", action="store_true",
+                    help="second pass: re-mine every commit whose latest status is timeout "
+                         "(use with a larger MJIT_PIT_TIMEOUT); new rows supersede the old ones")
     a = ap.parse_args()
     global OUT
     if a.worker:
@@ -108,10 +112,15 @@ def main() -> None:
         todo = todo.sort_values(["buggy", "author_date"], ascending=[False, True])
     if a.reverse:
         todo = todo.iloc[::-1]
+    if a.retry_timeouts:
+        from mjit.data import load_mutation_runs
+        runs = load_mutation_runs()
+        todo = todo[todo.commit_id.isin(set(runs[runs.status == "timeout"].commit_id))]
+        print(f"retry pass: {len(todo)} timed-out commits, budget {C.PIT_TIMEOUT_S} s", flush=True)
     if a.shard:
         i, k = (int(x) for x in a.shard.split("/"))
         todo = todo.iloc[[j for j in range(len(todo)) if j % k == i]]
-    seen = done_ids()
+    seen = _own_done_ids() if a.retry_timeouts else done_ids()
     started = time.time()
     new_file = not OUT.exists()
     n = 0
@@ -128,7 +137,8 @@ def main() -> None:
             t0 = time.perf_counter()
             dep = dependency_features(repo, row.commit_id)
             dep_s = time.perf_counter() - t0
-            if row.commit_id in done_ids(rewrite=False) or not claim(row.commit_id):
+            if (not a.retry_timeouts and row.commit_id in done_ids(rewrite=False)) \
+                    or not claim(row.commit_id):
                 continue                       # done or being processed by another worker
             try:
                 rec = run_commit(repo, row.commit_id, C.PIT_RUNS / row.commit_id[:12])
@@ -139,7 +149,8 @@ def main() -> None:
             d = asdict(rec)
             feats = d.pop("features")
             out = {**d, **dep, **feats, "project": a.project, "buggy": int(row.buggy),
-                   "author_date": int(row.author_date), "dep_s": round(dep_s, 3), "host": C.HOST}
+                   "author_date": int(row.author_date), "dep_s": round(dep_s, 3), "host": C.HOST,
+                   "pit_budget_s": C.PIT_TIMEOUT_S}
             w.writerow({k: out.get(k, "") for k in FIELDS})
             fh.flush()
             n += 1

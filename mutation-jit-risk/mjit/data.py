@@ -41,7 +41,13 @@ def load_mutation_runs() -> pd.DataFrame:
     if not files:
         raise FileNotFoundError("run scripts/s03_mine_mutation.py first")
     runs = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-    runs = runs[runs.status != "error"].drop_duplicates("commit_id", keep="last")
+    runs = runs[runs.status != "error"]
+    if "pit_budget_s" not in runs:
+        runs["pit_budget_s"] = 300
+    runs["pit_budget_s"] = runs["pit_budget_s"].fillna(300)
+    # a second-pass (larger budget) row supersedes the first-pass row of the same commit
+    runs = (runs.sort_values("pit_budget_s", kind="mergesort")
+                .drop_duplicates("commit_id", keep="last"))
     return runs.sort_values("author_date").reset_index(drop=True)
 
 
