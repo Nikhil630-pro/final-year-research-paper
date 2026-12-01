@@ -18,9 +18,13 @@ on:
       max_minutes:
         description: "Stop starting new commits after N minutes (per shard)"
         default: "300"
+      chain:
+        description: "Automatically start the next mining step when this run finishes"
+        default: "true"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: mining
@@ -109,3 +113,26 @@ jobs:
           git diff --cached --quiet && { echo "nothing new"; exit 0; }
           git commit -m "Mining: add mutation results from Actions run ${{ github.run_number }}"
           git pull --rebase && git push
+      # Chain the next step automatically: finish unmined commits first, then one retry pass of
+      # timed-out commits with a 900 s budget. The paper rebuild runs after every mining run
+      # (build-paper.yml, triggered by workflow_run).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Decide next step
+        if: ${{ !cancelled() && inputs.chain != 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git pull -q --rebase || true
+          pip install -q pandas numpy scikit-learn scipy matplotlib
+          STATUS=$(cd mutation-jit-risk && python scripts/mining_status.py)
+          echo "$STATUS"
+          eval "$STATUS"
+          if [ "$remaining" -gt 0 ]; then
+            gh workflow run mine-mutation.yml -f mode=remaining -f pit_timeout=300 -f max_minutes=150
+          elif [ "$timeouts_unretried" -gt 0 ]; then
+            gh workflow run mine-mutation.yml -f mode=retry-timeouts -f pit_timeout=900 -f max_minutes=150
+          else
+            echo "Mining complete."
+          fi
