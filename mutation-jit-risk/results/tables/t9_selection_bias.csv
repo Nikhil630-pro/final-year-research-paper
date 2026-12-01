@@ -1,3 +1,3 @@
 label,commits,ok,timeout,median_tests,median_la,ok_rate
 bug-inducing,9,1,6,6.0,172.0,0.111
-clean,91,40,28,2.0,84.0,0.44
+clean,92,40,29,2.0,86.0,0.435
