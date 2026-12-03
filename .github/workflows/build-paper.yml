@@ -4,6 +4,10 @@ name: Build results and paper
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the final release and send the completion notice now"
+        default: "false"
   workflow_run:
     workflows: ["Mine mutation evidence"]
     types: [completed]
@@ -65,7 +69,7 @@ jobs:
         run: |
           STATUS=$(cd mutation-jit-risk && python scripts/mining_status.py)
           echo "$STATUS"; eval "$STATUS"
-          if [ "$remaining" -ne 0 ] || [ "$timeouts_unretried" -ne 0 ]; then
+          if [ "${{ inputs.publish }}" != "true" ] && { [ "$remaining" -ne 0 ] || [ "$timeouts_unretried" -ne 0 ]; }; then
             echo "Mining not finished yet - no release."; exit 0; fi
           if gh release view final >/dev/null 2>&1; then
             echo "Final release already published."; exit 0; fi

@@ -174,6 +174,11 @@ def numbers(t: dict) -> dict:
     ok = runs[runs.status == "ok"]
     n["k_folds"] = n_splits_for(ok.buggy.to_numpy()) if len(ok) else 0
     n["pit_budget_s"] = C.PIT_TIMEOUT_S
+    budget = pd.to_numeric(runs.pit_budget_s, errors="coerce").fillna(300)
+    retry_ok = runs[(runs.status == "ok") & (budget > 300)]
+    n["n_retry_ok"] = len(retry_ok)
+    n["n_retry_ok_buggy"] = int(retry_ok.buggy.sum())
+    n["n_timeout_left"] = int((runs.status == "timeout").sum())
     if "t8_cost_summary" in t:
         cs = t["t8_cost_summary"].iloc[0]
         for k in ("median_total_s", "mean_total_s", "median_build_s", "median_pit_s",
@@ -275,7 +280,10 @@ def build() -> Path:
          f"starved. At the time of writing {n['n_mined']} commits ({n['n_mined_buggy']} bug-inducing) "
          f"had been processed: {n['n_mined'] - n['n_prod']} changed no production Java code "
          f"(documentation, build or C client only); of the remaining {n['n_prod']}, {n['n_ok']} produced "
-         f"a PIT report ({n['n_ok_buggy']} bug-inducing) within the {n['pit_budget_s']} s budget. "
+         f"a PIT report ({n['n_ok_buggy']} bug-inducing). The first pass used a 300 s PIT budget per "
+         "commit; a second, partial pass re-ran commits that had timed out with a 900 s budget and "
+         f"recovered {n['n_retry_ok']} more ({n['n_retry_ok_buggy']} bug-inducing) before it was "
+         f"stopped, leaving {n['n_timeout_left']} commits timed out. "
          "Table 5 lists the outcome of every pipeline stage.")
     if "t6_pipeline_status" in t:
         table(doc, t["t6_pipeline_status"], "Table 5. Mutation pipeline outcome per commit.")

@@ -40,7 +40,9 @@ def load_mutation_runs() -> pd.DataFrame:
     files = sorted(C.DATA_PROCESSED.glob("mutation_runs*.csv"))
     if not files:
         raise FileNotFoundError("run scripts/s03_mine_mutation.py first")
-    runs = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    # skip empty files (a cancelled shard can leave a header-less CSV)
+    frames = [pd.read_csv(f) for f in files if f.stat().st_size > 0]
+    runs = pd.concat(frames, ignore_index=True)
     runs = runs[runs.status != "error"]
     if "pit_budget_s" not in runs:
         runs["pit_budget_s"] = 300
