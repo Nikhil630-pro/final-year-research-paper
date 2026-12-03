@@ -12,6 +12,22 @@ of change-level (just-in-time) regression risk prediction, and at what cost?
 | Code, data, results | [`mutation-jit-risk/`](mutation-jit-risk/README.md) |
 | Pending tasks | [`mutation-jit-risk/PENDING.md`](mutation-jit-risk/PENDING.md) |
 
+## RiskLens web app (upload a ZIP, get a risk dashboard)
+
+Company users sign up, upload a ZIP of a git repository, and get a dashboard with a calibrated
+bug-risk score for every recent commit, plus optional targeted mutation testing.
+
+```powershell
+cd mutation-jit-risk
+pip install -r requirements.txt
+python webapp/app.py        # then open http://127.0.0.1:5000
+```
+
+Details: [`mutation-jit-risk/webapp/README.md`](mutation-jit-risk/webapp/README.md).
+Screenshots: [`mutation-jit-risk/docs/webapp_screenshots/`](mutation-jit-risk/docs/webapp_screenshots/).
+
+![Report page](mutation-jit-risk/docs/webapp_screenshots/report.png)
+
 ## Running the mutation mining on GitHub
 
 Mining (building historical commits and running PIT) runs on GitHub Actions:

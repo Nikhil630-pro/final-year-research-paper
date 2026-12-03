@@ -15,3 +15,7 @@ __pycache__/
 
 # Office lock files
 ~$*
+
+# RiskLens web app runtime data (database, uploads, results, secret key)
+mutation-jit-risk/webapp_data/
+mutation-jit-risk/data/processed/risk_model.pkl

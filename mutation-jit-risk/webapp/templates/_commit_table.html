@@ -1,0 +1,32 @@
+{# Per-commit table on the report page. NaN-safe: values missing from the CSV are NaN floats. #}
+{% set has_mut = rows and ('mut_status' in rows[0]) %}
+<div class="card">
+  <div class="page-head"><h3>All commits (riskiest first)</h3>
+    <input id="filter" placeholder="Filter by message, author or id…"></div>
+  <div class="scroll"><table class="tbl" id="commits">
+    <thead><tr><th>Risk</th><th>Commit</th><th>Message</th><th>Author</th><th>Date</th>
+      <th title="lines added / deleted">+/−</th><th title="files touched">Files</th>
+      <th title="number of files that reference the changed classes (computed for the 25 riskiest)">Impact</th>
+      {% if has_mut %}<th title="mutation testing on the changed lines">Mutation test</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><span class="pill pill-{{ {'High':'bad','Medium':'warn','Low':'ok'}[r.band] }}">{{ '%.0f%%'|format(100*r.risk) }}</span></td>
+        <td><code>{{ r.commit_id[:8] }}</code></td>
+        <td class="msg">{{ r.subject }}</td>
+        <td>{{ r.author }}</td><td>{{ r.date }}</td>
+        <td><span class="c-low">+{{ r.la|int }}</span> <span class="c-high">−{{ r.ld|int }}</span></td>
+        <td>{{ r.nf|int }}</td>
+        <td>{% if r.fanin_sum is number and r.fanin_sum == r.fanin_sum %}{{ r.fanin_sum|int }}{% endif %}</td>
+        {% if has_mut %}<td>
+          {% if r.mut_status == 'ok' %}
+            <b>{{ '%.0f%%'|format(100*r.mut_score_change) }}</b> of faults caught<br>
+            <small>{{ r.mut_on_change|int }} mutants · {{ r.mut_survived|int }} survived · {{ r.mut_nocov|int }} untested · {{ r.mut_seconds }}s</small>
+          {% elif r.mut_status is string %}<small class="muted">{{ {'timeout': 'tests too slow (time limit)',
+              'build_failed': 'could not build this version', 'no_tests': 'no related tests found',
+              'pit_failed': 'existing tests already failing', 'no_prod_java': 'no Java code changed'}.get(r.mut_status, r.mut_status) }}</small>{% endif %}
+        </td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+</div>

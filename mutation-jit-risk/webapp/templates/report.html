@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ job.project }} - report{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+{% set st = job.status %}{% set s = job.summary %}
+<div class="page-head">
+  <div><a href="{{ url_for('dashboard') }}" class="muted">← Dashboard</a>
+    <h1>{{ job.project }}</h1>
+    <small class="muted">{{ job.filename }} · uploaded {{ job.created }}</small></div>
+  {% if st.state == 'done' %}
+  <div class="actions">
+    <a class="btn btn-ghost" href="{{ url_for('download_csv', jid=job.id) }}">⬇ Download CSV</a>
+    <form method="post" action="{{ url_for('delete', jid=job.id) }}" onsubmit="return confirm('Delete this analysis?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-danger">Delete</button></form>
+  </div>{% endif %}
+</div>
+
+{% if st.state in ['queued', 'running'] %}
+  <div class="card running">
+    <h2>Analysing your repository…</h2>
+    <p id="step">{{ st.step }}</p>
+    <div class="progress"><div id="bar" style="width: {{ st.progress }}%"></div></div>
+    <p class="muted">You can leave this page - the analysis continues and appears on your dashboard.</p>
+  </div>
+{% elif st.state == 'failed' %}
+  <div class="card failed"><h2>The analysis failed</h2><p>{{ st.error }}</p>
+    <a class="btn" href="{{ url_for('upload') }}">Try another upload</a></div>
+{% else %}
+  <div class="kpis">
+    <div class="kpi"><span>{{ s.commits_scored }}</span>Commits scored<small>of {{ s.commits_in_history }} in history</small></div>
+    <div class="kpi kpi-high"><span>{{ s.high }}</span>High risk<small>review carefully</small></div>
+    <div class="kpi kpi-med"><span>{{ s.medium }}</span>Medium risk</div>
+    <div class="kpi kpi-low"><span>{{ s.low }}</span>Low risk</div>
+    <div class="kpi"><span>{{ '%.0f'|format(s.expected_buggy) }}</span>Expected bug-inducing<small>sum of calibrated probabilities</small></div>
+  </div>
+  <div class="card explain">
+    <b>How to read this:</b> each commit gets a <b>calibrated probability</b> that it introduced a bug
+    later fixed by someone. <span class="pill pill-bad">High</span> ≥ {{ '%.0f%%'|format(100*s.thresholds.high) }},
+    <span class="pill pill-warn">Medium</span> ≥ {{ '%.0f%%'|format(100*s.thresholds.medium) }}.
+    Start code review and extra testing with the High commits. Period analysed: {{ s.first_date }} → {{ s.last_date }},
+    {{ s.authors }} authors. Mutation testing: {{ s.mutation_note }}
+  </div>
+  <div class="grid-2">
+    <div class="card"><h3>Risk over time</h3><canvas id="timeline" height="140"></canvas></div>
+    <div class="card"><h3>Risk distribution</h3><canvas id="hist" height="140"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><h3>Authors (top 10 by commits)</h3>
+      <table class="tbl small"><thead><tr><th>Author</th><th>Commits</th><th>Avg. risk</th></tr></thead><tbody>
+      {% for a in charts.authors %}<tr><td>{{ a.author }}</td><td>{{ a['size'] }}</td>
+        <td><div class="minibar"><div style="width: {{ 100*a['mean'] }}%"></div></div>{{ '%.0f%%'|format(100*a['mean']) }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    <div class="card"><h3>What makes a commit risky?</h3>
+      <p class="muted">In the study, the strongest signals were:</p>
+      <ul class="ticks"><li><b>Size</b> - many lines added across many files</li>
+        <li><b>File history</b> - files changed often and by many developers</li>
+        <li><b>Spread</b> - changes scattered across directories/subsystems</li>
+        <li><b>Experience</b> - authors new to these files</li></ul>
+      <p class="muted">Tip: split large changes into smaller commits and add tests for changed lines.</p></div>
+  </div>
+  {% include "_commit_table.html" %}
+{% endif %}
+<script type="application/json" id="report-data">{{ {'state': st.state, 'statusUrl': url_for('status', jid=job.id), 'charts': charts}|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='report.js') }}"></script>{% endblock %}

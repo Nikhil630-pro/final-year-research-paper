@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+<h1>How RiskLens works</h1>
+<div class="steps">
+  <div class="step"><span>1</span><h3>Upload</h3><p>A ZIP of your project including the
+    <code>.git</code> folder. Only the commit history is read.</p></div>
+  <div class="step"><span>2</span><h3>Measure</h3><p>12 change metrics per commit: lines added and
+    deleted, files/directories/subsystems touched, change entropy, file age and history, number of
+    developers, author experience.</p></div>
+  <div class="step"><span>3</span><h3>Score</h3><p>A random-forest model trained on 60,922 labelled
+    commits from 14 Apache projects (ApacheJIT) predicts the chance that each commit introduced a
+    bug. Platt calibration on later data makes the percentages trustworthy.</p></div>
+  <div class="step"><span>4</span><h3>Verify (optional)</h3><p>For Java/Maven projects, PIT mutation
+    testing injects small faults into the changed lines of the riskiest commits and checks whether
+    the existing tests catch them.</p></div>
+</div>
+<div class="card">
+  <h2>How accurate is it?</h2>
+  <ul>
+    <li>On 24,690 unseen Apache commits (2017-2019) the model ranks risky above safe commits with
+        <b>AUC 0.83</b>; after calibration the probabilities are off by about 10 percentage points on average (ECE 0.10).</li>
+    <li>On ZooKeeper, using metrics computed directly from git (as this app does), it reached
+        <b>AUC 0.82</b> with calibration error 0.05.</li>
+    <li>Your own codebase may differ from Apache projects - treat scores as a <b>prioritisation aid</b>,
+        not a verdict. Ranking (which commit is riskier) is more reliable than the exact percentage.</li>
+  </ul>
+  <h2>Privacy</h2>
+  <p>Uploaded source code is deleted as soon as the analysis ends. Only per-commit metrics, author
+     emails, commit messages and scores are stored, and only your account can see them.</p>
+  <h2>Research background</h2>
+  <p>Built from the final-year research project <i>"Does Mutation Evidence Improve the Accuracy and
+     Reliability of Change-Level Regression Risk Prediction?"</i> -
+     <a href="https://github.com/Nikhil630-pro/final-year-research-paper">code and paper on GitHub</a>.</p>
+</div>
+{% endblock %}

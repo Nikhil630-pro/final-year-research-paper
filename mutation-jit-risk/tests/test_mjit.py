@@ -82,6 +82,45 @@ def test_parse_pit_xml(tmp_path):
     assert muts == [Mutant("m/src/main/java/a/B.java", 7, "KILLED")]
 
 
+def test_fan_ins_matches_per_class_fan_in(tmp_path):
+    """The single-pass fan-in must equal the original one-grep-per-class definition."""
+    import subprocess
+    from mjit.dependency import fan_in, fan_ins
+    r = tmp_path / "r"
+    (r / "src/main/java/a").mkdir(parents=True)
+    (r / "src/main/java/a/Foo.java").write_text("class Foo { Bar b; }")
+    (r / "src/main/java/a/Bar.java").write_text("class Bar { }")
+    (r / "src/main/java/a/Baz.java").write_text("class Baz { Foo f; Bar g; FooBar no; }")
+    for cmd in (["init", "-q"], ["add", "."],
+                ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(r), *cmd], check=True)
+    prod = ["src/main/java/a/Foo.java", "src/main/java/a/Bar.java"]
+    expected = [fan_in(r, "HEAD", "Foo", prod[0]), fan_in(r, "HEAD", "Bar", prod[1])]
+    assert fan_ins(r, "HEAD", prod) == expected == [1, 2]
+
+
+def test_metrics_compute_basic(tmp_path):
+    import subprocess
+    from mjit.metrics import compute
+    r = tmp_path / "m"
+    r.mkdir()
+    env = ["-c", "user.email=a@x", "-c", "user.name=a"]
+    subprocess.run(["git", "-C", str(r), "init", "-q"], check=True)
+    (r / "x.txt").write_text("1\n2\n")
+    subprocess.run(["git", "-C", str(r), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(r), *env, "commit", "-q", "-m", "one"], check=True)
+    (r / "x.txt").write_text("1\n3\n4\n")
+    (r / "y.txt").write_text("y\n")
+    subprocess.run(["git", "-C", str(r), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(r), *env, "commit", "-q", "-m", "two"], check=True)
+    df = compute(r)
+    assert list(df.subject) == ["one", "two"]
+    two = df.iloc[1]
+    assert (two.la, two.ld, two.nf) == (3, 1, 2)
+    assert two.aexp == 1 and two.nuc == 0.5 and two.ndev == 0.5
+    assert two.ent > 0
+
+
 def test_failing_test_classes():
     from mjit.mutation import failing_test_classes
     log = ("9:10:36 AM PIT >> SEVERE : Description [testClass=org.apache.zookeeper.test.FourLetterWordsTest, "

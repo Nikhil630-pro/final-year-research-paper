@@ -40,11 +40,29 @@ def fan_in(repo: Path, commit: str, cls: str, self_path: str) -> int:
     return len(files)
 
 
+def fan_ins(repo: Path, commit: str, prod: list[str]) -> list[int]:
+    """Fan-in of every changed class with ONE `git grep -o` pass (same result as fan_in per
+    class, but O(1) git calls instead of O(classes) - matters for large commits)."""
+    if not prod:
+        return []
+    names = sorted({class_name(f) for f in prod})
+    args = ["grep", "-o", "-w", "-F"]
+    for n in names:
+        args += ["-e", n]
+    out = git(repo, *args, commit, "--", "*.java", check=False)
+    refs: dict[str, set[str]] = {n: set() for n in names}
+    for line in out.splitlines():
+        parts = line.split(":")          # <commit>:<path>:<matched name>
+        if len(parts) >= 3 and parts[-1] in refs:
+            refs[parts[-1]].add(":".join(parts[1:-1]))
+    return [len(refs[class_name(f)] - {f}) for f in prod]
+
+
 def dependency_features(repo: Path, commit: str) -> dict:
     files = [f for f in changed_files(repo, commit) if is_java(f)]
     prod = [f for f in files if not is_test(f)]
     tests = [f for f in files if is_test(f)]
-    fanins = [fan_in(repo, commit, class_name(f), f) for f in prod]
+    fanins = fan_ins(repo, commit, prod)
     return {
         "dep_java_files": len(prod),
         "dep_test_files": len(tests),

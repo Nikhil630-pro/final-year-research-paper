@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-side">
+    <h1>Know which code changes are risky - before they break production.</h1>
+    <p>Upload your repository and RiskLens scores every recent commit with a calibrated
+       bug-risk probability, learned from 100,000+ real commits of Apache projects.</p>
+    <ul class="ticks">
+      <li>Calibrated scores: "40%" really means about 4 in 10</li>
+      <li>Focus code review on the riskiest 20% of changes</li>
+      <li>Optional mutation testing shows where tests are weak</li>
+    </ul>
+  </div>
+  <form class="card auth-card" method="post">
+    <h2>Log in</h2>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Work email<input type="email" name="email" required autofocus></label>
+    <label>Password<input type="password" name="password" required></label>
+    <button class="btn btn-block" type="submit">Log in</button>
+    <p class="muted">No account? <a href="{{ url_for('register') }}">Sign up free</a></p>
+  </form>
+</div>
+{% endblock %}

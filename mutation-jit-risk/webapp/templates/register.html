@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-side">
+    <h1>Create your company workspace</h1>
+    <p>Each account sees only its own uploads and reports. Uploaded source code is deleted
+       as soon as the analysis finishes - only the computed metrics and scores are kept.</p>
+  </div>
+  <form class="card auth-card" method="post">
+    <h2>Sign up</h2>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Company name<input name="company" required maxlength="80"></label>
+    <label>Work email<input type="email" name="email" required></label>
+    <label>Password (min. 8 characters)<input type="password" name="password" minlength="8" required></label>
+    <button class="btn btn-block" type="submit">Create account</button>
+    <p class="muted">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+  </form>
+</div>
+{% endblock %}

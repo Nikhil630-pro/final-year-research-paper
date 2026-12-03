@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <a class="btn" href="{{ url_for('upload') }}">+ New analysis</a>
+</div>
+<div class="kpis">
+  <div class="kpi"><span>{{ totals.projects }}</span>Projects</div>
+  <div class="kpi"><span>{{ totals.analyses }}</span>Analyses</div>
+  <div class="kpi"><span>{{ totals.commits }}</span>Commits scored</div>
+  <div class="kpi kpi-high"><span>{{ totals.high }}</span>High-risk commits</div>
+</div>
+{% if not jobs %}
+  <div class="card empty">
+    <h2>No analyses yet</h2>
+    <p>Upload a ZIP of a git repository to get a risk report for its recent commits.</p>
+    <a class="btn" href="{{ url_for('upload') }}">Upload your first project</a>
+  </div>
+{% else %}
+  <div class="card">
+    <table class="tbl">
+      <thead><tr><th>Project</th><th>Uploaded</th><th>Status</th><th>Commits</th>
+        <th>High</th><th>Medium</th><th>Low</th><th>Avg. risk</th><th></th></tr></thead>
+      <tbody>
+      {% for j in jobs %}
+        {% set s = j.summary %}{% set st = j.status.state %}
+        <tr data-job="{{ j.id }}" data-state="{{ st }}">
+          <td><a href="{{ url_for('report', jid=j.id) }}"><b>{{ j.project }}</b></a><br><small class="muted">{{ j.filename }}</small></td>
+          <td>{{ j.created }}</td>
+          <td>
+            {% if st == 'done' %}<span class="pill pill-ok">Done</span>
+            {% elif st == 'failed' %}<span class="pill pill-bad" title="{{ j.status.error }}">Failed</span>
+            {% else %}<span class="pill pill-run">{{ j.status.step }} ({{ j.status.progress }}%)</span>{% endif %}
+          </td>
+          <td>{{ s.commits_scored or '-' }}</td>
+          <td class="c-high">{{ s.high if s else '-' }}</td>
+          <td class="c-med">{{ s.medium if s else '-' }}</td>
+          <td class="c-low">{{ s.low if s else '-' }}</td>
+          <td>{{ '%.0f%%'|format(100 * s.mean_risk) if s else '-' }}</td>
+          <td><a href="{{ url_for('report', jid=j.id) }}">Open →</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+// refresh while any analysis is still running
+if (document.querySelector('tr[data-state="running"], tr[data-state="queued"]'))
+  setTimeout(() => location.reload(), 4000);
+</script>
+{% endblock %}
