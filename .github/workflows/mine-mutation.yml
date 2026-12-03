@@ -81,7 +81,10 @@ jobs:
         if: always()
         run: |
           shopt -s nullglob
-          files=(data/processed/mutation_runs_ci*.csv work/pit_runs/*/mutations.xml)
+          I="${{ matrix.shard }}"; I="${I%/*}"
+          # only THIS shard's own output file: packing every ci*.csv let stale copies from one
+          # shard overwrite another shard's fresh rows when the artifacts were merged
+          files=(data/processed/mutation_runs_ci${I}.csv data/processed/mutation_runs_cir${I}.csv work/pit_runs/*/mutations.xml)
           tar czf "$GITHUB_WORKSPACE/shard.tgz" "${files[@]}" 2>/dev/null || tar czf "$GITHUB_WORKSPACE/shard.tgz" --files-from /dev/null
           tar tzf "$GITHUB_WORKSPACE/shard.tgz" | head -20
       - name: Upload shard results
@@ -129,6 +132,9 @@ jobs:
           STATUS=$(cd mutation-jit-risk && python scripts/mining_status.py)
           echo "$STATUS"
           eval "$STATUS"
+          # Safety stop: if this run added no new rows, never chain again (prevents endless loops).
+          if ! git log -5 --format=%s | grep -q "Mining: add mutation results from Actions run ${{ github.run_number }}$"; then
+            echo "No new results from this run - not chaining another run."; exit 0; fi
           if [ "$remaining" -gt 0 ]; then
             gh workflow run mine-mutation.yml -f mode=remaining -f pit_timeout=300 -f max_minutes=150
           elif [ "$timeouts_unretried" -gt 0 ]; then
