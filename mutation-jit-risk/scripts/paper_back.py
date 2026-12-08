@@ -44,10 +44,19 @@ def write_back(doc, h, n, t, verdict, refs):
         "Teams that publish risk probabilities should recalibrate periodically on recently labelled "
         "commits; this is cheap and matters more than adding features.",
         "Report AUC and calibration separately: calibration never changed AUC in our experiments.",
-        "Use mutation analysis as an on-demand check for changes already flagged by a cheap model, "
-        "not as a default feature for every commit, unless a clear gain is shown.",
+        "Use mutation analysis as an on-demand check for changes already flagged by a cheap model "
+        "(as demonstrated in the RiskLens web prototype), not as a default feature for every commit.",
     ], "List Bullet")
-    doc.add_heading("6.3  Is mutation evidence worth its cost?", level=2)
+    doc.add_heading("6.3  Domain and Sustainable Development Goal (SDG) alignment", level=2)
+    h.para(doc, "This work sits in Empirical Software Engineering and Applied Machine Learning "
+           "(specifically Just-in-Time defect prediction, mutation testing and probability calibration). "
+           "It aligns primarily with UN SDG 9 (Industry, Innovation and Infrastructure: Targets 9.1 and "
+           "9.5) by strengthening the reliability and resilience of critical software infrastructure "
+           "such as distributed Apache systems before defects reach production. It also supports UN "
+           "SDG 12 (Responsible Consumption and Production) by quantifying CI compute cost to avoid "
+           "wasteful heavyweight runs on every commit, and UN SDG 8 (Decent Work and Economic Growth) "
+           "by helping developers focus code-review effort on genuinely high-risk changes.")
+    doc.add_heading("6.4  Is mutation evidence worth its cost?", level=2)
     h.para(doc, "With a median of tens of seconds to minutes per commit on a single small project, and "
            "frequent time-outs on large changes, mutation evidence costs orders of magnitude more than "
            "change metrics. This study could not show an accuracy or calibration gain on the available "
@@ -72,6 +81,8 @@ def write_back(doc, h, n, t, verdict, refs):
         ("RQ2: ", "Open on the mutation sample; on the full data, recalibration was the effective remedy."),
         ("RQ3: ", f"Median {n.get('median_total_s', float('nan')):.0f} s per successful commit, with "
          "frequent time-outs and a strong bias against large, bug-inducing changes."),
+        ("Deployment: ", "Packaged the calibrated baseline and on-demand PIT check into RiskLens, a "
+         "multi-tenant web prototype that scores uploaded Git repositories in seconds."),
     ], "List Bullet")
     doc.add_heading("8.2  Future work", level=2)
     h.numbered(doc, [
@@ -110,9 +121,10 @@ def write_appendices(doc, h, n, t):
          + ("With/without comparison run (Tables 7-8)." if cv_done else
             "With/without comparison needs more bug-inducing runs (open).")),
         ("9-10", "Calibration and cost analysis",
-         "Done on full data (Table 4, Figure 1); cost and selection bias "
-         + ("(Tables 9-11, Figure 3)" if cv_done else "(Tables 7-9, Figure 2)")),
-        ("11-12", "Report writing and presentation", "Draft paper and slide deck generated from results"),
+         "Done on full data (Table 4, reliability figure); cost and selection bias "
+         + ("(Tables 9-11)" if cv_done else "(Tables 7-10)")),
+        ("11-12", "Report writing, web app and presentation",
+         "Paper, single practical slide deck, How-to-Run guide and RiskLens web prototype delivered"),
         ("Stretch", "Java-to-Python transfer", "Not attempted (Section 7)"),
     ], columns=["Weeks", "Activity", "Status / artefact"])
     h.table(doc, plan, "Table B1. Plan versus delivered artefacts.")
@@ -128,5 +140,6 @@ def write_appendices(doc, h, n, t):
         "python scripts/s03_mine_mutation.py  (mutation mining; slow, resumable)",
         "python scripts/s04_mutation_experiment.py  (RQ1, RQ2)",
         "python scripts/s05_cost_analysis.py  (RQ3)",
-        "python scripts/s06_build_paper.py  and  python scripts/s07_build_slides.py",
+        "python scripts/s06_build_paper.py,  s07_build_slides.py  and  s08_build_guide.py",
+        "python webapp/app.py  (or ./start_webapp.ps1) to launch RiskLens at http://127.0.0.1:5000",
     ])

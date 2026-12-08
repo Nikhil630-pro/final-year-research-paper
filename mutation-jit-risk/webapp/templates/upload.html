@@ -10,7 +10,7 @@
       <input type="file" name="repo_zip" accept=".zip" required id="file">
       <span class="drop-icon">⇪</span>
       <span id="droptext"><b>Choose a ZIP file</b> or drag it here<br>
-        <small>Your project folder <b>including the hidden .git folder</b> · max 500 MB</small></span>
+        <small>Any project folder ZIP (with <code>.git</code> for full history, or without <code>.git</code> for snapshot scan) · max 500 MB</small></span>
     </label>
     <label>Commits to analyse (most recent)
       <select name="last_n">
@@ -27,10 +27,10 @@
   <div class="card help">
     <h3>How to create the ZIP</h3>
     <ol>
-      <li>Open your project folder (the one that contains the hidden <code>.git</code> folder).</li>
+      <li>Select your project folder (with <code>.git</code> for full commit history, or any plain code folder / GitHub ZIP for snapshot mode).</li>
       <li><b>Windows:</b> select the folder → right-click → <i>Send to → Compressed (zipped) folder</i>.<br>
           <b>Mac/Linux:</b> <code>zip -r project.zip myproject</code></li>
-      <li>Make sure hidden files are included - the <b>commit history</b> is what gets analysed.</li>
+      <li>If <code>.git</code> is included, full author &amp; file history is scored; otherwise RiskLens scores modules/files as a snapshot.</li>
     </ol>
     <h3>What happens next</h3>
     <ol>

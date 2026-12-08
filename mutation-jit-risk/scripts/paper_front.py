@@ -31,7 +31,9 @@ def write_intro_lit(doc, h, n, verdict):
            f"produced mutation results, at a median cost of {n.get('median_total_s', float('nan')):.0f} s "
            f"per commit. Only {n['n_ok_buggy']} of these were bug-inducing: large bug-inducing changes "
            "usually exceeded the time budget, so mutation evidence is hardest to obtain for the riskiest "
-           f"changes. {verdict} The study is fully scripted and reproducible.")
+           f"changes. {verdict} To demonstrate practical deployment, we also built RiskLens, a web "
+           "application that scores uploaded Git repositories with the calibrated model and runs "
+           "targeted PIT mutation testing on demand. The study is fully scripted and reproducible.")
     h.para(doc, T.KEYWORDS, "Keywords: ")
     h.page_break(doc)
 
@@ -165,7 +167,8 @@ def write_impl(doc, h, n):
     doc.add_heading("4  Implementation and Experimental Setup", level=1)
     doc.add_heading("4.1  Tools and environment", level=2)
     h.numbered(doc, [
-        "Python 3.13 with pandas, NumPy, SciPy, scikit-learn and matplotlib for modelling and analysis.",
+        "Python 3.13 with pandas, NumPy, SciPy, scikit-learn, matplotlib and Flask for modelling, "
+        "analysis and the RiskLens web prototype.",
         "Git and PyDriller [12] for repository access.",
         "Apache Maven 3.9.9 and JDK 8 to build historical ZooKeeper snapshots.",
         "PIT 1.15.8 (pitest-maven) for mutation analysis [11].",
@@ -182,8 +185,10 @@ def write_impl(doc, h, n):
         ("dependency.py - ", "computes the dependency (impact-set) features."),
         ("mutation.py - ", "builds a commit, selects tests, runs PIT, maps mutants to changed lines."),
         ("models.py, calibration.py, evaluation.py - ", "models, calibrators, metrics and tests."),
+        ("metrics.py, risk.py - ", "git-log change-metric extractor and pre-trained calibrated model."),
         ("experiment.py - ", "nested-model repeated cross-validation for RQ1/RQ2."),
-        ("scripts s01-s07 - ", "dataset profile, baselines, mining, experiment, cost, paper, slides."),
+        ("webapp/ - ", "RiskLens Flask web application (auth, ZIP upload, background worker, report UI)."),
+        ("scripts s01-s08 - ", "dataset profile, baselines, mining, experiment, cost, paper, slides, guide."),
     ], "List Bullet")
 
     doc.add_heading("4.3  Mutation pipeline details", level=2)
@@ -199,5 +204,28 @@ def write_impl(doc, h, n):
         "Mining is resumable and can run as two parallel workers (one in time order, one "
         "bug-inducing-first), each with its own clone and Maven repository.",
     ])
-    h.para(doc, "Eleven unit tests cover the diff parser, mutant-to-line mapping, PIT report parsing, "
-           "failing-test detection, calibration metrics and calibrators.")
+    h.para(doc, "Thirteen unit tests cover the diff parser, mutant-to-line mapping, PIT report parsing, "
+           "failing-test detection, calibration metrics, calibrators, git metric extraction and safe ZIP "
+           "handling, complemented by an end-to-end web application test (e2e_webapp.py).")
+
+    doc.add_heading("4.4  RiskLens: Practical Web Application Prototype", level=2)
+    h.para(doc, "To show how the research translates into live engineering practice, we built RiskLens "
+           "(mutation-jit-risk/webapp/), a multi-user Flask web prototype on top of the calibrated "
+           "baseline model. Users register a company account, upload a ZIP archive of any Git repository "
+           "(including its .git history), and choose how many recent commits (100-1000) to score. "
+           "On startup, mjit/risk.py trains and caches a 200-tree random forest on ApacheJIT commits "
+           "up to 2015 with Platt scaling fitted on 2016 data.")
+    h.para(doc, "A background worker safely unpacks the archive with path-traversal and zip-bomb checks "
+           "(webapp/analysis.py), computes the 12 Kamei-style change metrics directly from git log "
+           "(mjit/metrics.py), ranks commits into High (>=61%), Medium (>=25%) and Low risk bands, "
+           "and computes static fan-in impact for the 25 riskiest commits. For Java/Maven repositories, "
+           "users can optionally trigger on-demand PIT mutation testing on the riskiest testable commits. "
+           "Source files are deleted immediately after scoring, while SQLite stores per-user metrics, "
+           "reports and CSV exports with CSRF protection and tenant isolation.")
+    shots = C.ROOT / "docs" / "webapp_screenshots"
+    h.figure(doc, shots / "upload.png",
+             "Figure 1. RiskLens upload screen for submitting a repository ZIP and optional mutation check.",
+             width=5.4)
+    h.figure(doc, shots / "report.png",
+             "Figure 2. RiskLens commit risk report showing calibrated risk bands, timeline and commit table.",
+             width=4.4)

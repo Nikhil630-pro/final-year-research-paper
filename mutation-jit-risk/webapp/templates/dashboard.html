@@ -14,18 +14,34 @@
 {% if not jobs %}
   <div class="card empty">
     <h2>No analyses yet</h2>
-    <p>Upload a ZIP of a git repository to get a risk report for its recent commits.</p>
+    <p>Upload a ZIP of a project folder to get a risk report for its recent commits.</p>
     <a class="btn" href="{{ url_for('upload') }}">Upload your first project</a>
   </div>
 {% else %}
   <div class="card">
+    <form method="post" action="{{ url_for('delete_selected') }}" id="bulk-form">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="bulk-bar">
+        <span class="muted" id="sel-count">Select Done or Failed analyses to delete</span>
+        <button class="btn btn-small btn-danger" type="submit" id="del-selected" disabled
+                onclick="return confirm('Delete selected analyses?')">Delete selected</button>
+      </div>
+    </form>
     <table class="tbl">
-      <thead><tr><th>Project</th><th>Uploaded</th><th>Status</th><th>Commits</th>
-        <th>High</th><th>Medium</th><th>Low</th><th>Avg. risk</th><th></th></tr></thead>
+      <thead><tr>
+        <th><input class="chk" type="checkbox" id="sel-all" title="Select all Done / Failed"></th>
+        <th>Project</th><th>Uploaded</th><th>Status</th><th>Commits</th>
+        <th>High</th><th>Medium</th><th>Low</th><th>Avg. risk</th><th>Actions</th></tr></thead>
       <tbody>
       {% for j in jobs %}
         {% set s = j.summary %}{% set st = j.status.state %}
         <tr data-job="{{ j.id }}" data-state="{{ st }}">
+          <td>
+            {% if st in ['done', 'failed'] %}
+              <input class="chk row-chk" type="checkbox" name="job_ids" value="{{ j.id }}" form="bulk-form"
+                     aria-label="Select {{ j.project }}">
+            {% endif %}
+          </td>
           <td><a href="{{ url_for('report', jid=j.id) }}"><b>{{ j.project }}</b></a><br><small class="muted">{{ j.filename }}</small></td>
           <td>{{ j.created }}</td>
           <td>
@@ -38,7 +54,20 @@
           <td class="c-med">{{ s.medium if s else '-' }}</td>
           <td class="c-low">{{ s.low if s else '-' }}</td>
           <td>{{ '%.0f%%'|format(100 * s.mean_risk) if s else '-' }}</td>
-          <td><a href="{{ url_for('report', jid=j.id) }}">Open →</a></td>
+          <td>
+            <div class="row-actions">
+              {% if st in ['done', 'failed'] %}
+                <a href="{{ url_for('report', jid=j.id) }}">Open →</a>
+                <form method="post" action="{{ url_for('delete', jid=j.id) }}"
+                      onsubmit="return confirm('Delete {{ j.project }}?')">
+                  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                  <button class="btn btn-xs btn-danger" type="submit">Delete</button>
+                </form>
+              {% else %}
+                <a href="{{ url_for('report', jid=j.id) }}">Open →</a>
+              {% endif %}
+            </div>
+          </td>
         </tr>
       {% endfor %}
       </tbody>
@@ -48,8 +77,33 @@
 {% endblock %}
 {% block scripts %}
 <script>
-// refresh while any analysis is still running
-if (document.querySelector('tr[data-state="running"], tr[data-state="queued"]'))
-  setTimeout(() => location.reload(), 4000);
+const selAll = document.getElementById('sel-all');
+const checks = [...document.querySelectorAll('.row-chk')];
+const delBtn = document.getElementById('del-selected');
+const selCount = document.getElementById('sel-count');
+
+function syncSelection() {
+  if (!delBtn) return;
+  const n = checks.filter(c => c.checked).length;
+  delBtn.disabled = n === 0;
+  delBtn.textContent = n ? `Delete selected (${n})` : 'Delete selected';
+  selCount.textContent = n ? `${n} selected` : 'Select Done or Failed analyses to delete';
+  if (selAll) selAll.checked = checks.length > 0 && n === checks.length;
+}
+if (selAll) {
+  selAll.addEventListener('change', () => {
+    checks.forEach(c => { c.checked = selAll.checked; });
+    syncSelection();
+  });
+}
+checks.forEach(c => c.addEventListener('change', syncSelection));
+syncSelection();
+
+// refresh while any analysis is still running (unless the user is selecting rows)
+if (document.querySelector('tr[data-state="running"], tr[data-state="queued"]')) {
+  setTimeout(() => {
+    if (!checks.some(c => c.checked)) location.reload();
+  }, 4000);
+}
 </script>
 {% endblock %}

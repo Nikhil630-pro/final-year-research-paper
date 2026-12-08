@@ -49,7 +49,6 @@ jobs:
           python scripts/s07_build_slides.py
           python scripts/s08_build_guide.py
           cp paper/Mutation_Evidence_JIT_Risk_Paper.docx ../Research_Paper_Mutation_Evidence_JIT_Risk.docx
-          cp paper/Mutation_Evidence_JIT_Risk_Slides.pptx ../Presentation_Mutation_Evidence_JIT_Risk.pptx
           cp paper/How_To_Run_Guide.docx ../How_To_Run_Guide.docx
       - name: Commit and push
         working-directory: .

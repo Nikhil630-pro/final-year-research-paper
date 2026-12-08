@@ -226,6 +226,7 @@ def rq1_summary(t: dict) -> tuple[str, str]:
 
 
 def build() -> Path:
+    _COUNT["Table"] = _COUNT["Figure"] = 0
     t = load()
     n = numbers(t)
     verdict, detail = rq1_summary(t)
@@ -236,8 +237,8 @@ def build() -> Path:
 
     import types
     import paper_front as F
-    hlp = types.SimpleNamespace(para=para, numbered=numbered, table=table, toc=toc,
-                                title_page=title_page, page_break=page_break)
+    hlp = types.SimpleNamespace(para=para, numbered=numbered, table=table, figure=figure,
+                                toc=toc, title_page=title_page, page_break=page_break)
     F.write_intro_lit(doc, hlp, n, verdict)
     F.write_method(doc, hlp, n, t)
     F.write_impl(doc, hlp, n)

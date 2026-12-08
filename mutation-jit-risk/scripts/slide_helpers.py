@@ -84,7 +84,8 @@ def bullets(prs, title, items, size=20, footer="", note=""):
     return s
 
 
-def picture(prs, title, img: Path, how_to_read: str = "", footer=""):
+def picture(prs, title, img: Path, how_to_read: str = "", footer="",
+            box_title: str = "How to read this chart"):
     s = _blank(prs, title, footer)
     if img.exists():
         # fit inside the area left of the explanation box, keeping the aspect ratio
@@ -104,7 +105,7 @@ def picture(prs, title, img: Path, how_to_read: str = "", footer=""):
         tf.word_wrap = True
         p = tf.paragraphs[0]
         r = p.add_run()
-        r.text = "How to read this chart\n"
+        r.text = f"{box_title}\n"
         r.font.bold, r.font.size, r.font.color.rgb = True, Pt(15), BLUE
         r = p.add_run()
         r.text = how_to_read

@@ -64,13 +64,46 @@ def safe_unzip(zip_path: Path, dest: Path) -> None:
         z.extractall(dest)
 
 
-def find_repo(root: Path) -> Path:
-    """The uploaded ZIP may contain the repo at top level or inside one folder."""
+def find_repo(root: Path) -> tuple[Path, bool]:
+    """Return (repo_path, has_git_history). If no .git exists, unwrap any single top folder."""
     candidates = [p.parent for p in root.rglob(".git") if p.is_dir()]
-    if not candidates:
-        raise ValueError("No .git folder found. Please zip the whole project folder INCLUDING its "
-                         "hidden .git folder - the commit history is what gets analysed.")
-    return min(candidates, key=lambda p: len(p.parts))
+    if candidates:
+        return min(candidates, key=lambda p: len(p.parts)), True
+    top = [p for p in root.iterdir() if p.name != "__MACOSX"]
+    repo = top[0] if len(top) == 1 and top[0].is_dir() else root
+    if not any(p.is_file() for p in repo.rglob("*")):
+        raise ValueError("The uploaded ZIP contains no files.")
+    return repo, False
+
+
+def _init_snapshot_git(repo: Path, max_groups: int = 100) -> None:
+    """Create a synthetic git snapshot history so non-git ZIPs can still be scored per module/file."""
+    from collections import defaultdict
+    files = sorted(p for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)
+    by_dir: dict[str, list[Path]] = defaultdict(list)
+    for p in files:
+        rel_dir = p.parent.relative_to(repo).as_posix()
+        by_dir["(root)" if rel_dir == "." else rel_dir].append(p)
+    # For flat or tiny folders, score individual files so the user gets a useful breakdown.
+    if len(by_dir) < 5 and len(files) <= max_groups:
+        groups = [(p.relative_to(repo).as_posix(), [p]) for p in files]
+    else:
+        ordered = sorted(by_dir.items(), key=lambda kv: sum(f.stat().st_size for f in kv[1]), reverse=True)
+        groups = ordered[:max_groups - 1]
+        rest = [f for _, fs in ordered[max_groups - 1:] for f in fs]
+        if rest:
+            groups.append(("other files", rest))
+
+    git(repo, "init", "-q")
+    git(repo, "config", "--local", "core.longpaths", "true", check=False)
+    for idx, (label, paths) in enumerate(groups):
+        rels = [p.relative_to(repo).as_posix() for p in paths]
+        for i in range(0, len(rels), 200):
+            git(repo, "add", "-f", "--", *rels[i:i + 200])
+        ts = max(int(p.stat().st_mtime) for p in paths)
+        git(repo, "-c", "user.email=snapshot@risklens.local", "-c", "user.name=snapshot",
+            "commit", "-q", "--allow-empty-message", "--date", str(ts),
+            "-m", f"Snapshot: {label[:100]}")
 
 
 def run(job_dir: Path, options: dict) -> None:
@@ -81,15 +114,20 @@ def run(job_dir: Path, options: dict) -> None:
         src = job_dir / "src"
         safe_unzip(job_dir / "upload.zip", src)
         (job_dir / "upload.zip").unlink(missing_ok=True)
-        repo = find_repo(src)
-        git(repo, "config", "--local", "core.longpaths", "true", check=False)
+        repo, has_git = find_repo(src)
+        last_n = int(options.get("last_n", 200))
+        if has_git:
+            git(repo, "config", "--local", "core.longpaths", "true", check=False)
+        else:
+            job.set(step="No .git folder found — building snapshot of files/modules", progress=12)
+            _init_snapshot_git(repo, max_groups=min(last_n, 100))
         n_total = int(git(repo, "rev-list", "--count", "--no-merges", "HEAD").strip() or 0)
 
-        last_n = int(options.get("last_n", 200))
-        job.set(step=f"Computing change metrics ({n_total} commits in history)", progress=20)
+        job.set(step=f"Computing change metrics ({n_total} {'commits in history' if has_git else 'snapshot modules'})",
+                progress=20)
         df = metrics.compute(repo, last_n=last_n)
         if df.empty:
-            raise ValueError("The repository has no commits with file changes.")
+            raise ValueError("The uploaded project has no scorable files or commits.")
 
         job.set(step="Scoring risk with the calibrated model", progress=55)
         m = model()
@@ -124,7 +162,7 @@ def run(job_dir: Path, options: dict) -> None:
             "expected_buggy": float(df.risk.sum()), "authors": int(df.author.nunique()),
             "first_date": df.date.min(), "last_date": df.date.max(),
             "mutation_note": mut_note, "seconds": round(time.time() - t0, 1),
-            "thresholds": m.thresholds,
+            "thresholds": m.thresholds, "mode": "git" if has_git else "snapshot",
         }
         (job_dir / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
         job.set(state="done", step="Finished", progress=100)

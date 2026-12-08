@@ -60,14 +60,18 @@ CONTRIBUTIONS = [
     "paired tests and effect sizes) that runs automatically as mutation data accumulates.",
     "A measured cost analysis of mutation-based risk evidence, including a selection-bias analysis "
     "showing for which changes such evidence can and cannot be obtained.",
+    "RiskLens, a working multi-tenant Flask web application that scores uploaded Git repositories in "
+    "live-production style using git-derived change metrics, Platt calibration and optional targeted "
+    "PIT mutation testing.",
 ]
 
 ORGANISATION = (
     "Section 2 reviews related work and states the research gap. Section 3 describes the "
     "methodology: data, features, models, calibration and evaluation. Section 4 gives the "
-    "implementation and experimental setup. Section 5 reports the results for each research "
-    "question. Section 6 discusses implications, Section 7 discusses threats to validity, and "
-    "Section 8 concludes. Appendices list all features, the project plan and the commands needed to "
+    "implementation, experimental setup and the RiskLens web prototype. Section 5 reports the "
+    "results for each research question. Section 6 discusses implications, domain and Sustainable "
+    "Development Goal (SDG) alignment, Section 7 discusses threats to validity, and Section 8 "
+    "concludes. Appendices list all features, the project plan and the commands needed to "
     "reproduce the study.")
 
 # ---------------------------------------------------------------- 7 Threats to validity

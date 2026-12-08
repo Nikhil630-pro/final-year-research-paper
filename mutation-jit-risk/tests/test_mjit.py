@@ -162,3 +162,57 @@ def test_effect_sizes_and_metrics():
     assert delta_magnitude(0.1) == "negligible" and delta_magnitude(-0.5) == "large"
     m = all_metrics(np.array([0, 0, 1, 1]), np.array([0.1, 0.2, 0.8, 0.9]))
     assert m["auc"] == 1.0 and m["f1"] == 1.0
+
+
+def test_non_git_folder_snapshot(tmp_path):
+    """A plain project ZIP without .git should still run cleanly in snapshot mode."""
+    import json
+    import zipfile
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "webapp"))
+    import analysis
+    proj = tmp_path / "plain_proj"
+    (proj / "src").mkdir(parents=True)
+    (proj / "src" / "main.py").write_text("print('hello')\n" * 10)
+    (proj / "README.md").write_text("# Plain project\n")
+    jdir = tmp_path / "job"
+    jdir.mkdir()
+    with zipfile.ZipFile(jdir / "upload.zip", "w") as z:
+        for f in proj.rglob("*"):
+            if f.is_file():
+                z.write(f, f.relative_to(tmp_path).as_posix())
+    analysis.run(jdir, {"project": "plain", "last_n": 100})
+    st = json.loads((jdir / "status.json").read_text())
+    summary = json.loads((jdir / "summary.json").read_text())
+    assert st["state"] == "done", st
+    assert summary["mode"] == "snapshot"
+    assert summary["commits_scored"] == 2
+
+
+def test_dashboard_select_and_delete_done_and_failed(tmp_path, monkeypatch):
+    """Dashboard bulk delete removes selected done/failed jobs for the owner only."""
+    import re
+    webapp_dir = Path(__file__).resolve().parent.parent / "webapp"
+    sys.path.insert(0, str(webapp_dir))
+    import app as web
+    from db import DB
+    monkeypatch.setattr(web, "DATA", tmp_path)
+    monkeypatch.setattr(web, "JOBS", tmp_path / "jobs")
+    (tmp_path / "jobs").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(web, "db", DB(tmp_path / "test.db"))
+    uid = web.db.create_user("u@test.local", "TestCo", "pass12345")
+    for jid, st in (("j_done", "done"), ("j_fail", "failed"), ("j_run", "running")):
+        web.db.add_job(jid, uid, jid, "a.zip", "{}")
+        jd = tmp_path / "jobs" / jid
+        jd.mkdir()
+        (jd / "status.json").write_text(f'{{"state": "{st}", "step": "{st}", "progress": 100}}')
+    c = web.app.test_client()
+    tok = re.search(r'name="csrf" value="([0-9a-f]+)"', c.get("/login").text).group(1)
+    c.post("/login", data={"csrf": tok, "email": "u@test.local", "password": "pass12345"})
+    dash = c.get("/dashboard").text
+    assert "Delete selected" in dash and "Open →" in dash
+    tok = re.search(r'name="csrf" value="([0-9a-f]+)"', dash).group(1)
+    c.post("/dashboard/delete-selected",
+           data={"csrf": tok, "job_ids": ["j_done", "j_fail", "j_run"]},
+           follow_redirects=True)
+    remaining = [r["id"] for r in web.db.jobs_for(uid)]
+    assert remaining == ["j_run"]

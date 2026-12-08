@@ -225,6 +225,24 @@ def delete(jid):
     return redirect(url_for("dashboard"))
 
 
+@app.route("/dashboard/delete-selected", methods=["POST"])
+@login_required
+def delete_selected():
+    deleted = 0
+    for jid in request.form.getlist("job_ids"):
+        row = db.job(jid, session["uid"])
+        if row is None:
+            continue
+        state = analysis.Job(JOBS / jid).status().get("state")
+        if state in ("done", "failed"):
+            db.delete_job(jid, session["uid"])
+            shutil.rmtree(JOBS / jid, ignore_errors=True)
+            deleted += 1
+    flash(f"Deleted {deleted} selected analysis{'es' if deleted != 1 else ''}.",
+          "ok" if deleted else "error")
+    return redirect(url_for("dashboard"))
+
+
 @app.route("/about")
 def about():
     return render_template("about.html")

@@ -69,3 +69,9 @@ label.check input { width:auto; margin:0; }
 @media (max-width: 900px) { .auth-wrap, .grid-2, .steps { grid-template-columns:1fr; } .auth-card { justify-self:stretch; max-width:none; }
   .who { display:none; } }
 .tbl td:nth-child(5), .tbl td:nth-child(6) { white-space:nowrap; }
+.chk { display:inline-block; width:auto; margin:0; padding:0; cursor:pointer; accent-color:var(--blue); }
+.bulk-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+.row-actions { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.row-actions form { margin:0; }
+.btn-xs { padding:4px 10px; font-size:.82em; border-radius:6px; }
+.btn-danger:disabled { background:#e3a5a5; cursor:not-allowed; opacity:.7; }

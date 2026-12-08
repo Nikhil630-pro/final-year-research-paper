@@ -39,6 +39,7 @@
     <span class="pill pill-warn">Medium</span> ≥ {{ '%.0f%%'|format(100*s.thresholds.medium) }}.
     Start code review and extra testing with the High commits. Period analysed: {{ s.first_date }} → {{ s.last_date }},
     {{ s.authors }} authors. Mutation testing: {{ s.mutation_note }}
+    {% if s.mode == 'snapshot' %}<br><b>Snapshot mode (no <code>.git</code> folder in ZIP):</b> scored by folder/file size and spread without historical commit/author metrics.{% endif %}
   </div>
   <div class="grid-2">
     <div class="card"><h3>Risk over time</h3><canvas id="timeline" height="140"></canvas></div>
